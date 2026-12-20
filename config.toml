@@ -1,0 +1,65 @@
+# ---------------------------------------------------------------------------
+# AED EPG config
+# ---------------------------------------------------------------------------
+
+[source]
+# Prefer the GitHub secret M3U_URL (Settings > Secrets > Actions) so your
+# provider credentials never land in the repo. This is only a fallback.
+m3u = ""
+
+[output]
+timezone = "America/Vancouver"   # ONE timezone for the whole XMLTV file
+file = "epg.xml"
+days = 2                         # guide covers today + tomorrow (output tz)
+id_prefix = "aed"
+filler_title = "No Event"        # shown before/after the event
+
+# ---------------------------------------------------------------------------
+# One [[group]] per set of event channels. Copy a block to add another.
+#
+#   name              label used in the channel ids (aed.<name>.<key>)
+#   timezone          zone the times INSIDE THE CHANNEL NAMES are in
+#                     (a tz abbreviation captured by `pattern`, like EST or GMT,
+#                      overrides this for that channel)
+#   match_group       regex on the M3U group-title   (use this and/or...)
+#   match_name        regex on the channel name      (...this)
+#   pattern           regex run on the channel name. Named groups:
+#                       title  (optional) event title
+#                       time   (needed)   7:00 PM / 7pm / 19:00 / 02:55
+#                       date   (optional) 2026-12-20, 12/20, 20 Dec ... default = today
+#                       tz     (optional) EST/ET/GMT/PT...
+#   id_pattern        regex with ONE capture group = the stable slot label, so
+#                     the channel id never changes when the event name does
+#   duration_minutes  event length (providers rarely give an end time)
+#   id_from           fallback if id_pattern doesn't match: "url", "tvg-id", "tvg-chno"
+# ---------------------------------------------------------------------------
+
+# "LIVE | EN ESPAÑOL-ALBACETE VS. RCD MALLORCA | Sun 20 Dec 07:50 EST (US) | 8K EXCLUSIVE | US: ESPN+ PPV 2"
+[[group]]
+name = "espn-ppv"
+timezone = "America/New_York"
+match_name = "ESPN\\+ PPV"
+duration_minutes = 150
+id_from = "url"
+id_pattern = '''(?i)(ESPN\+ PPV\s*\d+)\s*$'''
+pattern = '''(?i)^(?:LIVE|NEXT|ENDED)\s*\|\s*(?P<title>.+?)\s*\|\s*(?:[a-z]{3}\s+)?(?P<date>\d{1,2}\s+[a-z]{3})\s+(?P<time>\d{1,2}:\d{2})\s*(?P<tz>[a-z]{2,4})\b'''
+
+# "Next | Jaguars @ Texans | NFL Game Pass | 2026-12-20 | 18:00 (GMT) | 8K EXCLUSIVE | CA: DAZN PPV 58"
+[[group]]
+name = "dazn-ppv"
+timezone = "UTC"
+match_name = "DAZN PPV"
+duration_minutes = 150
+id_from = "url"
+id_pattern = '''(?i)(DAZN PPV\s*\d+)\s*$'''
+pattern = '''(?i)^(?:LIVE|NEXT|ENDED)\s*\|\s*(?P<title>.+?)\s*\|(?:[^|]*\|)?\s*(?P<date>\d{4}-\d{2}-\d{2})\s*\|\s*(?P<time>\d{1,2}:\d{2})\s*\((?P<tz>[a-z]{2,4})\)'''
+
+# "NHL | 01 - 8am Senators @ Blackhawks"   (no date, no zone in the name)
+[[group]]
+name = "nhl"
+timezone = "America/New_York"    # <-- CHECK THIS: which zone is the "8am" in?
+match_name = "^NHL\\s*\\|"
+duration_minutes = 180
+id_from = "url"
+id_pattern = '''(?i)^NHL\s*\|\s*(\d+)'''
+pattern = '''(?i)^NHL\s*\|\s*\d+\s*-\s*(?P<time>\d{1,2}(?::\d{2})?\s*[ap]m)\s+(?P<title>.+?)\s*$'''
