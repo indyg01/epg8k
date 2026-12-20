@@ -8,9 +8,9 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: aed-epg
-  cancel-in-progress: false
+# concurrency:
+#   group: aed-epg
+#   cancel-in-progress: false
 
 jobs:
   build:
