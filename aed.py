@@ -21,6 +21,7 @@ import os
 import re
 import sys
 import tomllib
+import urllib.error
 import urllib.request
 from datetime import date, datetime, time, timedelta
 from xml.sax.saxutils import escape
@@ -43,9 +44,17 @@ ATTR = re.compile(r'([\w-]+)="([^"]*)"')
 # ----------------------------------------------------------------- M3U ----
 def read_source(src):
     if src.startswith(("http://", "https://")):
-        req = urllib.request.Request(src, headers={"User-Agent": "Mozilla/5.0 aed-epg"})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            raw = r.read()
+        ua = os.environ.get("M3U_UA") or "VLC/3.0.20 LibVLC/3.0.20"
+        req = urllib.request.Request(src, headers={"User-Agent": ua})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                raw = r.read()
+        except urllib.error.HTTPError as e:
+            sys.exit(f"Provider refused the request (HTTP {e.code}). "
+                     "If a browser can open the link but GitHub can't, the provider "
+                     "is probably blocking GitHub's servers.")
+        except urllib.error.URLError as e:
+            sys.exit(f"Could not reach the provider: {e.reason}")
         if raw[:2] == b"\x1f\x8b":
             raw = gzip.decompress(raw)
         return raw.decode("utf-8", errors="replace")
