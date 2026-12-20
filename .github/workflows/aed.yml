@@ -1,0 +1,43 @@
+name: Build AED EPG
+
+on:
+  schedule:
+    - cron: "*/60 * * * *"   # every 30 min (GitHub may delay runs a few minutes)
+  workflow_dispatch:          # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aed-epg
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate EPG
+        env:
+          M3U_URL: ${{ secrets.M3U_URL }}
+        run: python aed.py config.toml
+
+      - name: Commit if changed
+        run: |
+          git config user.name "aed-epg-bot"
+          git config user.email "aed-epg-bot@users.noreply.github.com"
+          git add epg.xml
+          if git diff --cached --quiet; then
+            echo "No change"
+          else
+            git commit -m "Update EPG"
+            git push
+          fi
+
+      - name: Purge jsDelivr cache
+        run: curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/epg.xml" || true
